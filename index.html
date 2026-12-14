@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Loot Grind">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Loot Grind</title>
+<style>
+  :root {
+    --bg:#0f1116; --card:#1a1d26; --card2:#252a36; --line:rgba(255,255,255,.06);
+    --text:#f2f3f7; --muted:#8e94a6;
+    --accent:#34c759; --gold:#ffd060; --rare:#6fa8ff; --epic:#c58cff; --legend:#ffb14d;
+    --ease: cubic-bezier(.2,.8,.2,1);
+    --nav-h:72px;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html { scrollbar-width:none; background:var(--bg); }
+  ::-webkit-scrollbar { display:none; width:0; height:0; }
+  html, body { margin:0; min-height:100%; background:var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    color:var(--text); max-width:480px; margin:0 auto; overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* Header */
+  .header {
+    position:sticky; top:0; z-index:10;
+    background:rgba(15,17,22,.85); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    padding:calc(env(safe-area-inset-top) + 14px) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
+    border-bottom:1px solid var(--line);
+  }
+  .header-row { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; }
+  .label { font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .coins { font-size:1.6rem; font-weight:700; color:var(--gold); line-height:1.1; font-variant-numeric:tabular-nums; display:inline-block; transition:transform .2s var(--ease); }
+  #statusCard.flash .coins { transform:scale(1.06); }
+  .skill-badge { text-align:right; }
+  .skill-badge .lvl { font-weight:700; font-variant-numeric:tabular-nums; }
+  .xpbar { height:6px; background:var(--card2); border-radius:6px; overflow:hidden; margin-top:10px; }
+  .xpbar > div { height:100%; width:0; background:var(--accent); transition:width .35s var(--ease); border-radius:6px; }
+  .xptext { font-size:.72rem; color:var(--muted); margin-top:5px; font-variant-numeric:tabular-nums; }
+  #statusCard { position:sticky; }
+  .float { position:absolute; right:18px; top:56px; color:var(--gold); font-weight:700; pointer-events:none; animation:rise .9s var(--ease) forwards; }
+  @keyframes rise { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-28px); } }
+
+  /* Pages */
+  main { padding:16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 40px); width:100%; }
+  .page { animation: fadeIn .25s var(--ease); }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .page-title { font-size:1.6rem; font-weight:700; margin:4px 0 2px; }
+  .page-intro { color:var(--muted); font-size:.88rem; margin:0 0 14px; line-height:1.4; }
+  .section-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 2px 8px; }
+
+  .card { background:var(--card); border-radius:18px; padding:16px; margin-bottom:12px; border:1px solid var(--line); min-width:0; }
+  .card h3 { font-size:1rem; font-weight:700; margin:0 0 4px; }
+  .card p { margin:0; color:var(--muted); font-size:.85rem; line-height:1.45; }
+  .card .info { margin-top:10px; font-size:.85rem; line-height:1.5; font-variant-numeric:tabular-nums; }
+  .card .info.muted { color:var(--muted); }
+  .card-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .ok { color:var(--accent); }
+  .no { color:#ff7a7a; }
+
+  /* Buttons */
+  button {
+    font:inherit; border:0; border-radius:14px; padding:14px 16px; margin-top:10px;
+    background:var(--accent); color:#04130a; font-weight:600; font-size:.95rem; cursor:pointer; width:100%;
+    transition: transform .15s var(--ease), opacity .15s, background .2s;
+  }
+  button:active { transform:scale(.96); opacity:.8; }
+  button:disabled { background:var(--card2); color:#5d6375; cursor:not-allowed; transform:none; opacity:1; }
+  button.ghost { background:var(--card2); color:var(--text); }
+  .btn-row { display:flex; gap:6px; }
+  .btn-row button { width:auto; margin-top:0; padding:9px 12px; font-size:.8rem; }
+
+  /* Skill switcher */
+  .skill-tabs {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:3px; margin:0 0 14px;
+    background:var(--card2); border-radius:12px; padding:3px;
+  }
+  .tab {
+    margin:0; padding:8px 2px; font-size:.82rem; font-weight:600;
+    background:transparent; color:var(--muted); border-radius:9px;
+    transition: background .25s var(--ease), color .25s, transform .15s var(--ease);
+  }
+  .tab:active { transform:scale(.94); }
+  .tab.active { background:#4a5165; color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.35); }
+
+  /* Mining grid */
+  .grid-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  #grid { display:grid; grid-template-columns:repeat(6,1fr); gap:7px; margin-top:12px; }
+  .blk {
+    position:relative; overflow:hidden; aspect-ratio:1; border-radius:12px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#11131a; cursor:pointer; user-select:none; touch-action:none;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.22), 0 1px 2px rgba(0,0,0,.3);
+    transition: transform .12s var(--ease), filter .12s;
+  }
+  .blk:active { transform:scale(.9); filter:brightness(1.15); }
+  .blk span, .blk small { position:relative; font-weight:700; line-height:1.1; }
+  .blk span { font-size:.66rem; }
+  .blk small { font-size:.56rem; opacity:.75; margin-top:2px; }
+  .blk .fill { position:absolute; left:0; bottom:0; height:100%; width:0; background:rgba(255,255,255,.4); }
+  .blk.locked { opacity:.32; cursor:not-allowed; }
+  .blk.glint { box-shadow:0 0 0 2px #ffe27a, 0 0 14px #ffe27a; animation:glintPulse .6s ease-in-out infinite alternate; }
+  @keyframes glintPulse { from { filter:brightness(1); } to { filter:brightness(1.35); } }
+  .blk.empty { background:#1f232d; cursor:default; box-shadow:none; }
+  .blk.empty:active { transform:none; filter:none; }
+  .legend-list { font-size:.78rem; color:var(--muted); line-height:1.6; margin-top:12px; }
+
+  /* Lists */
+  .item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
+  .item:first-of-type { border-top:0; }
+  .item > div { min-width:0; }
+  .item button { width:auto; margin-top:0; padding:9px 14px; font-size:.8rem; flex-shrink:0; }
+  .costs { font-size:.8rem; margin:6px 0 0; line-height:1.5; }
+  .sub { color:var(--muted); font-size:.83rem; line-height:1.4; }
+
+  /* Gear */
+  .rare { color:var(--rare); } .epic { color:var(--epic); } .legend { color:var(--legend); }
+  .slots { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .slot { background:var(--card2); border-radius:14px; padding:12px; font-size:.84rem; line-height:1.4; min-width:0; }
+  .slot button { margin-top:8px; padding:9px; font-size:.8rem; }
+  .stats { margin-top:12px; }
+  .stats span { display:inline-block; background:var(--card2); border-radius:10px; padding:6px 10px; margin:3px 4px 0 0; font-size:.8rem; font-variant-numeric:tabular-nums; }
+
+  /* Log and save */
+  .log { font-size:.82rem; color:var(--muted); max-height:40vh; overflow-y:auto; line-height:1.5; }
+  .log div { padding:6px 0; border-bottom:1px solid var(--line); }
+  input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font:inherit; margin-top:8px; }
+  textarea { width:100%; height:100px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:.74rem; margin-top:10px; }
+
+  /* Welcome banner */
+  #welcome { border-left:4px solid var(--accent); }
+
+  .gear-btn { width:auto; margin:0 0 4px; padding:6px 10px; background:var(--card2); color:var(--text); font-size:1.05rem; border-radius:12px; }
+
+  /* Bottom tab bar */
+  .nav {
+    position:fixed; left:50%; transform:translateX(-50%); bottom:0; z-index:20;
+    width:100%; max-width:480px;
+    display:grid; grid-template-columns:repeat(5,1fr);
+    background:rgba(26,29,38,.85); backdrop-filter:blur(22px) saturate(1.6); -webkit-backdrop-filter:blur(22px) saturate(1.6);
+    border-top:1px solid var(--line);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .navbtn {
+    margin:0; padding:6px 2px; background:transparent; color:var(--muted);
+    font-size:.68rem; font-weight:600; display:flex; flex-direction:column; align-items:center; gap:3px; border-radius:12px;
+    transition: transform .15s var(--ease), color .2s;
+  }
+  .navbtn:active { transform:scale(.9); }
+  .navbtn .ico { font-size:1.35rem; line-height:1; transition: transform .25s var(--ease); }
+  .navbtn.active { color:var(--accent); }
+  .navbtn.active .ico { transform:translateY(-1px) scale(1.08); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header" id="statusCard">
+  <div class="header-row">
+    <div>
+      <div class="label">Coins</div>
+      <div class="coins" id="coins">0</div>
+    </div>
+    <div class="skill-badge">
+      <div class="label" id="skillName">Mining</div>
+      <div class="lvl" id="skillLevel">Level 1</div>
+    </div>
+    <button class="gear-btn" data-go="settings" aria-label="Settings">⚙</button>
+  </div>
+  <div class="xpbar"><div id="xpbar"></div></div>
+  <div class="xptext" id="xptext"></div>
+</header>
+
+<main>
+
+  <!-- MINE -->
+  <section class="page" id="page-mine">
+    <div class="card" id="welcome" hidden></div>
+    <div class="sub" id="eventLine" style="margin:0 0 8px"></div>
+
+    <div class="skill-tabs" id="tabs"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3 id="toolName">Pickaxe</h3>
+        <span class="label" id="toolLevel">Tier 1</span>
+      </div>
+      <p id="toolDesc"></p>
+      <button id="upgrade" class="ghost">Upgrade</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Islands</h3>
+        <span class="label">Mining</span>
+      </div>
+      <p>Each island has its own blocks. Islands unlock as your mining level rises.</p>
+      <div id="islands" style="margin-top:6px"></div>
+      <div id="zones" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="grid-head">
+        <h3 id="gridTitle">Mine</h3>
+        <span class="label" id="speedInfo"></span>
+      </div>
+      <p>Hold a block to work on it. Harder blocks take longer, and some need a higher tool tier.</p>
+      <div id="grid"></div>
+      <div class="legend-list" id="tileList"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Minions</h3><span class="label">Works while you're away</span></div>
+      <p>Hire a minion to mine one material per hour, even when the game is closed. Offline time counts for up to 8 hours.</p>
+      <div id="minions" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- RUNS -->
+  <section class="page" id="page-runs" hidden>
+    <h2 class="page-title">Runs</h2>
+    <p class="page-intro">Timed and story runs for extra rewards.</p>
+
+    <div class="card">
+      <div class="card-head"><h3>Nucleus run</h3><span class="label">60s</span></div>
+      <p>Break blocks in any skill to gather Amber, Sapphire, Jade, and Ruby. Every 10 of a material trades for a crystal. With one of each crystal, you can roll for a Nucleus item.</p>
+      <div class="info" id="nucleusInfo"></div>
+      <div class="info muted" id="crystalInfo"></div>
+      <button id="nucleusBtn">Start Nucleus run</button>
+      <button id="nucleusRollBtn" class="ghost">Roll Nucleus items</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Dungeon</h3><span class="label">Free</span></div>
+      <p>Five rooms with chests per run. Clearing a floor unlocks the next, up to floor 10. Crypt Handles are very rare, but they're the best drop.</p>
+      <div class="info" id="dungeonInfo"></div>
+      <div id="dungeonGame" hidden style="margin:8px 0">
+        <div id="dungeonRoomText" class="sub"></div>
+        <div style="position:relative;height:26px;background:#1f232d;border-radius:8px;margin:8px 0;overflow:hidden">
+          <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:rgba(52,199,89,.35)"></div>
+          <div id="dungeonMarker" style="position:absolute;top:0;bottom:0;width:4px;background:#fff;left:0%"></div>
+        </div>
+        <button data-dstrike="1">Strike</button>
+      </div>
+      <button id="dungeonBtn">Run floor</button>
+    </div>
+  </section>
+
+  <!-- FORGE: Hex, crafting, and the Heart -->
+  <section class="page" id="page-forge" hidden>
+    <h2 class="page-title">Forge</h2>
+    <p class="page-intro">Upgrade gear, refine materials, and grow your Heart of the Mountain.</p>
+
+    <div class="card">
+      <div class="card-head"><h3>Hex</h3><span class="label">Upgrade gear</span></div>
+      <p>Pick an item with Hex from your Bag. Each upgrade lists the materials it needs.</p>
+      <div id="hex" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Crafting</h3><span class="label">Refine</span></div>
+      <p>Each step takes 100 and makes 10 of the next tier.</p>
+      <div id="crafting" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Heart of the Mountain</h3><span class="label">Permanent</span></div>
+      <p>Mining upgrades paid for with materials. Unlocks carry over through prestige.</p>
+      <div id="heart" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- SHOP -->
+  <section class="page" id="page-shop" hidden>
+    <h2 class="page-title">Shop</h2>
+    <p class="page-intro">Sell gear, fight bosses, forge specialist tools, or reset for a permanent bonus.</p>
+
+    <div class="card">
+      <div class="card-head"><h3>Market</h3><span class="label">15 coins per stat point</span></div>
+      <p>Sell all your spare gear. Equipped pieces and Crypt Handles are kept.</p>
+      <button id="sellAll" class="ghost">Sell spare gear</button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Bank</h3><span class="label">Interest</span></div>
+      <p>Deposit coins to earn interest, even while you're away. The bank has a cap, and you can raise it.</p>
+      <div class="info" id="bankInfo" style="margin-top:8px"></div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="ghost" data-bank="dep:1000">+1k</button>
+        <button class="ghost" data-bank="dep:10000">+10k</button>
+        <button class="ghost" data-bank="dep:all">All in</button>
+        <button class="ghost" data-bank="wd:1000">-1k</button>
+        <button class="ghost" data-bank="wd:all">Take all</button>
+      </div>
+      <button id="bankUpgrade" class="ghost" hidden></button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Slayers</h3><span class="label">Free to try</span></div>
+      <p>Each tier shows the Strength you need. Losing costs nothing. Winning pays coins and essence, and can drop a talisman.</p>
+      <div id="slayers" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Bazaar</h3><span class="label">Local market</span></div>
+      <p>Your trades move prices. They drift back to normal while you're away.</p>
+      <div id="bazaar" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Specialist tools</h3><span class="label">Hand slot</span></div>
+      <p>Each tool boosts one activity while equipped in the Hand slot. Forging takes real time, and you can only forge one at a time.</p>
+      <div class="sub" id="forgeInfo" style="margin-top:8px"></div>
+      <div id="specials" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Prestige</h3><span class="label">Level 10</span></div>
+      <p id="prestigeInfo"></p>
+      <button id="prestigeBtn" class="ghost">Prestige</button>
+    </div>
+  </section>
+
+  <!-- COLLECTIONS -->
+  <section class="page" id="page-collections" hidden>
+    <h2 class="page-title">Collections</h2>
+    <p class="page-intro">Every block counts toward its collection. Claim milestones for coins and a permanent bonus.</p>
+
+    <div class="card">
+      <div class="card-head"><h3>Quests</h3><span class="label">One-time rewards</span></div>
+      <p>Finish goals for coins and materials. Each reward is claimed once.</p>
+      <div id="quests" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Bestiary</h3><span class="label">Permanent bonus</span></div>
+      <p>Defeat slayers and clear dungeon floors to fill the log. Each milestone adds +1 Strength for good.</p>
+      <div id="bestiary" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Daily chest</h3><span class="label">Once a day</span></div>
+      <div id="daily" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Titles</h3><span class="label">Cosmetic</span></div>
+      <div id="titles" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Collections</h3><span class="label">Milestones</span></div>
+      <p>Every block you break counts toward its collection. Claim milestones at 10, 50, 250, 1000, and 5000 for coins and a permanent coin bonus.</p>
+      <div class="sub" id="collBonus" style="margin-top:8px"></div>
+      <div id="collections" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- BAG -->
+  <section class="page" id="page-bag" hidden>
+    <h2 class="page-title">Bag</h2>
+    <p class="page-intro">Equip one piece per slot. Only equipped gear adds stats.</p>
+
+    <div class="card">
+      <h3>Equipped</h3>
+      <div class="slots" id="slots"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Accessory bag</h3><span class="label" id="accInfo"></span></div>
+      <p>Talismans give stats while equipped. Start with 3 slots and expand up to 9. You can only equip one talisman per stat type.</p>
+      <div id="acc" style="margin-top:8px"></div>
+      <button id="accExpand" class="ghost" hidden></button>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Pets</h3><span class="label">Eggs drop while mining</span></div>
+      <p>Your equipped pet gives a permanent bonus. It gains XP from every block you break. Held items boost it. Pets stay with you through prestige.</p>
+      <div id="pets" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h3>Equip gear</h3>
+      <p>Pick a slot to see every piece for it. Equip any piece, or send it to Hex.</p>
+      <div id="gear" style="margin-top:6px"></div>
+    </div>
+
+  </section>
+
+  <!-- SETTINGS: opened from the gear button, not the bottom bar -->
+  <section class="page" id="page-settings" hidden>
+    <h2 class="page-title">Settings</h2>
+    <p class="page-intro">Activity log, saves, and dev tools.</p>
+
+    <div class="card">
+      <h3>Activity log</h3>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="card">
+      <h3>Save and backup</h3>
+      <p>Copy a save code to move your progress to another device, or paste one here to load it.</p>
+      <button id="exportBtn" class="ghost">Show save code</button>
+      <textarea id="saveBox" placeholder="Save code appears here. Paste one here, then tap Load."></textarea>
+      <button id="importBtn" class="ghost">Load save code</button>
+      <div class="info muted" id="saveMsg"></div>
+    </div>
+
+    <div class="card">
+      <h3>Dev</h3>
+      <div id="devLocked">
+        <p>Enter the dev password. Dev changes are never saved.</p>
+        <input id="devPass" type="password" placeholder="Password" autocomplete="off">
+        <button id="devUnlockBtn" class="ghost">Unlock dev mode</button>
+      </div>
+      <div id="devTools" hidden>
+        <p>Dev mode is on. Nothing you do here is saved.</p>
+        <p class="sub">Testing tools. Nothing here is saved.</p>
+        <button class="ghost" data-dev="luck" id="devLuckBtn">Max luck: OFF</button>
+        <button class="ghost" data-dev="levelup">Level up current skill</button>
+        <button class="ghost" data-dev="skipforge">Finish forging now</button>
+        <button class="ghost" data-dev="cooldowns">Clear Nucleus and Dungeon cooldowns</button>
+        <button class="ghost" data-dev="collections">+10 in every collection</button>
+        <button class="ghost" data-dev="gear">Roll a gear drop</button>
+        <button class="ghost" data-dev="mats">+100 of every material</button>
+        <button class="ghost" data-dev="pet">Random pet egg</button>
+        <button class="ghost" data-dev="talisman">Random talisman</button>
+        <button class="ghost" data-dev="dragon">Dragon for current skill</button>
+        <button id="devLockBtn">Exit dev mode (discards changes)</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="nav">
+  <button class="navbtn active" data-page="mine"><span class="ico">⛏</span>Mine</button>
+  <button class="navbtn" data-page="runs"><span class="ico">✦</span>Runs</button>
+  <button class="navbtn" data-page="forge"><span class="ico">⚒</span>Forge</button>
+  <button class="navbtn" data-page="shop"><span class="ico">¤</span>Shop</button>
+  <button class="navbtn" data-page="collections"><span class="ico">▦</span>Collect</button>
+  <button class="navbtn" data-page="bag"><span class="ico">▣</span>Bag</button>
+</nav>
+
+<script src="game.js"></script>
+</body>
+</html>
